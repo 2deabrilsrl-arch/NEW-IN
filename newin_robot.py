@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-newin_robot.py (v12.2.0-REPORTES)
+newin_robot.py (v12.3.1)
 ============================================================
+CORRECCIONES v12.3.1:
+- FIX: accumulate_since_last_run devolvía 2 valores en la rama "Sin ventana"
+  (start > today) y rompía el desempaquetado de 3 en daily_update.
+- FIX: daily_update devuelve 0 (éxito) cuando todos los productos ya tenían
+  la categoría NEW IN (ok=0, skipped>0), en vez de exit code 3.
+
 CORRECCIONES CRÍTICAS v12.1.0:
 - NUEVO: Genera reportes diarios individuales por fecha
 - NUEVO: Reportes incluyen detalle por marca y producto
@@ -71,7 +77,7 @@ except ImportError as e:
 # ============================================================
 
 MAIN_ENV = {}
-VERSION = "12.3.0"
+VERSION = "12.3.1"
 
 DEFAULT_BASE_DIR = r"C:\Users\santiago\NEW IN"
 DEFAULT_DATA_DIR = os.path.join(DEFAULT_BASE_DIR, "data")
@@ -612,7 +618,7 @@ def accumulate_since_last_run(today: Optional[dt.date] = None) -> Tuple[List[str
     # No procesar fechas futuras
     if start > today:
         print(f"[ACC] Sin ventana (start={start} > today={today})")
-        return [], {}
+        return [], {}, False
     
     print(f"[ACC] Ventana: {start} -> {today} (catchup={catchup}d, last_run={last_date})")
     
@@ -1123,6 +1129,12 @@ def daily_update() -> int:
         log_error("Error generando reporte diario", e)
         # No fallar la ejecución por error en reporte
     
+    # FIX v12.3.1: si todos los productos ya tenían la categoría (ok=0, skipped>0),
+    # no es un error: no había nada que asignar.
+    if not success and productos_nuevos == 0 and productos_ya_tenian > 0 and productos_ya_tenian == len(pids):
+        print(f"[INFO] Los {productos_ya_tenian} productos ya tenían la categoría, nada que asignar")
+        success = True
+
     if success:
         print(f"[SUCCESS] Asignados {productos_nuevos} productos nuevos + {productos_ya_tenian} que ya estaban = {len(pids)} total")
         st = get_state()
